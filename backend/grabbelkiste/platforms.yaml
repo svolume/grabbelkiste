@@ -1,0 +1,50 @@
+# Built-in platforms. New entries are added to existing databases on startup;
+# entries already in a database are never overwritten, so user edits survive.
+# The slug itself always counts as a folder name; aliases are additional ones.
+
+# --- PC ---
+- {slug: windows, name: PC (Windows), category: pc, aliases: [pc, win, gog], extensions: [.exe, .msi, .iso, .zip, .7z, .rar]}
+- {slug: linux, name: PC (Linux), category: pc, aliases: [], extensions: [.sh, .appimage, .deb, .tar.gz, .zip]}
+- {slug: macos, name: PC (macOS), category: pc, aliases: [mac, osx], extensions: [.dmg, .pkg, .zip]}
+- {slug: dos, name: MS-DOS, category: pc, aliases: [msdos, ms-dos], extensions: [.zip, .7z, .img, .iso, .cue, .exe]}
+
+# --- Consoles ---
+- {slug: switch, name: Nintendo Switch, category: console, aliases: [nintendo switch, ns, nsw], extensions: [.nsp, .xci, .nsz, .xcz]}
+- {slug: switch2, name: Nintendo Switch 2, category: console, aliases: [nintendo switch 2, ns2], extensions: [.nsp, .xci]}
+- {slug: wiiu, name: Wii U, category: console, aliases: [wii u, wii-u, nintendo wii u], extensions: [.wua, .wud, .wux, .rpx]}
+- {slug: wii, name: Wii, category: console, aliases: [nintendo wii], extensions: [.iso, .wbfs, .rvz, .wad, .gcz]}
+- {slug: 3ds, name: Nintendo 3DS, category: console, aliases: [nintendo 3ds, n3ds], extensions: [.3ds, .cia, .cci, .cxi]}
+- {slug: ps5, name: PlayStation 5, category: console, aliases: [playstation 5, playstation5], extensions: [.pkg]}
+- {slug: ps4, name: PlayStation 4, category: console, aliases: [playstation 4, playstation4], extensions: [.pkg]}
+- {slug: ps3, name: PlayStation 3, category: console, aliases: [playstation 3, playstation3], extensions: [.iso, .pkg, .rap]}
+- {slug: psvita, name: PlayStation Vita, category: console, aliases: [playstation vita, ps vita, vita], extensions: [.vpk, .pkg, .zip]}
+- {slug: psp, name: PlayStation Portable, category: console, aliases: [playstation portable], extensions: [.iso, .cso, .chd, .pbp]}
+- {slug: xboxseries, name: Xbox Series X|S, category: console, aliases: [xbox series, xbox series x], extensions: [.msixvc, .xvc]}
+- {slug: xboxone, name: Xbox One, category: console, aliases: [xbox one, xbone], extensions: [.msixvc, .xvc]}
+- {slug: xbox360, name: Xbox 360, category: console, aliases: [xbox 360, x360], extensions: [.iso, .xex, .zar]}
+- {slug: xbox, name: Xbox, category: console, aliases: [microsoft xbox], extensions: [.iso, .xiso]}
+
+# --- Retro ---
+- {slug: ps2, name: PlayStation 2, category: retro, aliases: [playstation 2, playstation2], extensions: [.iso, .chd, .cso, .cue, .bin]}
+- {slug: ps1, name: PlayStation, category: retro, aliases: [playstation, psx, psone, playstation 1], extensions: [.cue, .bin, .chd, .pbp, .m3u, .iso]}
+- {slug: gamecube, name: Nintendo GameCube, category: retro, aliases: [nintendo gamecube, gc, ngc], extensions: [.iso, .rvz, .gcm, .gcz, .m3u]}
+- {slug: n64, name: Nintendo 64, category: retro, aliases: [nintendo 64, nintendo64], extensions: [.z64, .n64, .v64, .zip, .7z]}
+- {slug: snes, name: Super Nintendo, category: retro, aliases: [super nintendo, sfc, super famicom], extensions: [.sfc, .smc, .zip, .7z]}
+- {slug: nes, name: Nintendo Entertainment System, category: retro, aliases: [nintendo entertainment system, famicom, fc], extensions: [.nes, .unf, .unif, .fds, .zip, .7z]}
+- {slug: nds, name: Nintendo DS, category: retro, aliases: [nintendo ds, ds], extensions: [.nds, .dsi, .zip, .7z]}
+- {slug: gba, name: Game Boy Advance, category: retro, aliases: [game boy advance, gameboy advance], extensions: [.gba, .zip, .7z]}
+- {slug: gbc, name: Game Boy Color, category: retro, aliases: [game boy color, gameboy color], extensions: [.gbc, .zip, .7z]}
+- {slug: gb, name: Game Boy, category: retro, aliases: [game boy, gameboy], extensions: [.gb, .zip, .7z]}
+- {slug: virtualboy, name: Virtual Boy, category: retro, aliases: [virtual boy, vb], extensions: [.vb, .zip, .7z]}
+- {slug: dreamcast, name: Sega Dreamcast, category: retro, aliases: [sega dreamcast, dc], extensions: [.gdi, .cdi, .chd, .cue, .bin, .m3u]}
+- {slug: saturn, name: Sega Saturn, category: retro, aliases: [sega saturn], extensions: [.cue, .bin, .chd, .iso, .m3u]}
+- {slug: megadrive, name: Sega Mega Drive / Genesis, category: retro, aliases: [mega drive, sega mega drive, genesis, md], extensions: [.md, .gen, .smd, .bin, .zip, .7z]}
+- {slug: segacd, name: Sega Mega-CD, category: retro, aliases: [sega cd, mega cd, mega-cd, megacd], extensions: [.cue, .bin, .chd, .iso, .m3u]}
+- {slug: mastersystem, name: Sega Master System, category: retro, aliases: [master system, sega master system, sms], extensions: [.sms, .zip, .7z]}
+- {slug: gamegear, name: Sega Game Gear, category: retro, aliases: [game gear, sega game gear, gg], extensions: [.gg, .zip, .7z]}
+- {slug: pcengine, name: PC Engine / TurboGrafx-16, category: retro, aliases: [pc engine, turbografx-16, turbografx16, tg16, pce], extensions: [.pce, .cue, .chd, .zip, .7z]}
+- {slug: neogeo, name: Neo Geo, category: retro, aliases: [neo geo, neo-geo], extensions: [.neo, .zip, .7z]}
+- {slug: arcade, name: Arcade, category: retro, aliases: [mame, fbneo], extensions: [.zip, .7z, .chd]}
+- {slug: atari2600, name: Atari 2600, category: retro, aliases: [atari 2600, a2600], extensions: [.a26, .bin, .zip, .7z]}
+- {slug: amiga, name: Commodore Amiga, category: retro, aliases: [commodore amiga], extensions: [.adf, .ipf, .hdf, .lha, .m3u, .zip, .7z]}
+- {slug: c64, name: Commodore 64, category: retro, aliases: [commodore 64], extensions: [.d64, .t64, .tap, .prg, .crt, .zip, .7z]}

@@ -1,0 +1,634 @@
+:root {
+  --ga-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Yellow on white is too faint for a focus ring, so light mode uses dark ink. */
+:root .mantine-focus-auto:focus-visible {
+  outline-color: var(--ga-focus);
+}
+:root .mantine-Input-input:focus,
+:root .mantine-Input-input:focus-within {
+  border-color: var(--ga-focus);
+}
+.mantine-Table-th {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--mantine-color-dimmed);
+}
+
+/* Shell */
+.shell-header,
+.shell-navbar {
+  border-color: var(--ga-line);
+}
+.shell-header,
+.shell-navbar {
+  background: var(--ga-sidebar);
+}
+.header-group {
+  gap: 12px;
+}
+@media (max-width: 48em) {
+  .header-group {
+    gap: 8px;
+  }
+}
+.nav-link {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--mantine-color-dimmed);
+  transition: background-color 150ms var(--ga-ease), color 150ms var(--ga-ease);
+}
+.nav-link + .nav-link {
+  margin-top: 2px;
+}
+.nav-link[data-group-start] {
+  margin-top: 24px;
+}
+.nav-link:hover {
+  color: var(--mantine-color-text);
+}
+.nav-link[data-active],
+.nav-link[data-active]:hover {
+  background: var(--ga-selected);
+  color: var(--mantine-color-text);
+  font-weight: 500;
+}
+.nav-sub {
+  height: 32px;
+  padding-left: 42px;
+}
+.nav-link[data-active] svg {
+  color: var(--mantine-color-sticker-light-color);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+.path {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* Status: one square per platform. Filled is here, half is incomplete, outlined is wanted. */
+.status {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.status-mark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 4px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+}
+.status-mark[data-status="available"] {
+  color: var(--ga-have);
+  background: currentColor;
+}
+.status-mark[data-status="incomplete"] {
+  color: var(--ga-partial);
+  background: linear-gradient(to top, currentColor 50%, transparent 50%);
+}
+.status-mark[data-status="wanted"] {
+  color: var(--ga-want);
+}
+.status-mark[data-status="failed"] {
+  color: var(--mantine-color-red-light-color);
+  background: currentColor;
+}
+.status-word {
+  color: var(--mantine-color-dimmed);
+}
+.status-word[data-status="failed"] {
+  color: var(--mantine-color-red-light-color);
+}
+.status-word[data-status="available"] {
+  color: var(--ga-have);
+}
+.status-word[data-status="incomplete"] {
+  color: var(--ga-partial);
+}
+.status-word[data-status="wanted"] {
+  color: var(--ga-want);
+}
+
+/* Library */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.toolbar-search {
+  flex: 1 1 200px;
+  max-width: 320px;
+}
+.toolbar-select {
+  flex: 0 1 176px;
+}
+.toolbar-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+.toolbar-end .toolbar-select {
+  flex: none;
+  width: 176px;
+}
+.cover-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+  gap: 32px 16px;
+}
+.game-tile {
+  display: block;
+  border-radius: 4px;
+}
+.game-tile-title {
+  text-underline-offset: 3px;
+}
+.game-tile:hover .game-tile-title {
+  text-decoration: underline;
+}
+
+@media (max-width: 48em) {
+  .toolbar-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .toolbar-select {
+    flex: 1 1 calc(50% - 4px);
+  }
+  .toolbar-end {
+    flex: 1;
+    flex-wrap: nowrap;
+    margin: 0;
+  }
+  .toolbar-end .toolbar-select {
+    flex: 1;
+    width: auto;
+  }
+  .cover-grid {
+    gap: 24px 16px;
+  }
+}
+
+/* A cover, or the labelled case that stands in for a missing one. */
+.cover {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--ga-case);
+}
+.cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--ga-line);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.case {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px 12px 12px 24px;
+}
+.case::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 12px;
+  background: var(--ga-case-spine);
+  border-inline-end: 1px solid var(--ga-line);
+}
+.case-title {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.case-platform {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--mantine-color-dimmed);
+}
+
+/* Lists */
+.list-scroll {
+  overflow-x: auto;
+}
+.list {
+  min-width: var(--list-min-width);
+}
+.list td {
+  padding-block: 12px;
+  line-height: 20px;
+  vertical-align: top;
+}
+.list td.list-actions {
+  padding-block: 10px;
+}
+.list .list-end,
+.list td.list-actions {
+  text-align: end;
+}
+.list .status {
+  line-height: 20px;
+}
+.list .status-mark {
+  margin-top: 6px;
+}
+.list .nowrap {
+  white-space: nowrap;
+}
+.list tbody tr:last-child {
+  border-bottom: 1px solid var(--table-border-color);
+}
+.list-actions {
+  white-space: nowrap;
+}
+.list-actions .status {
+  display: inline-flex;
+}
+.folder-picker {
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+}
+
+@media (max-width: 48em) {
+  .list {
+    min-width: 0;
+  }
+  .list:not([data-selectable]) thead,
+  .list thead th:not(:first-child) {
+    display: none;
+  }
+  .list,
+  .list thead,
+  .list tbody,
+  .list tr,
+  .list th,
+  .list td {
+    display: block;
+    width: auto !important; /* over the column widths set on the header cells */
+  }
+  .list tr {
+    position: relative;
+    padding-block: 12px;
+  }
+  .list[data-selectable] tbody tr {
+    padding-inline-start: 36px;
+  }
+  .list th,
+  .list td,
+  .list td.list-end,
+  .list td.list-actions,
+  .list td.list-select {
+    padding: 0;
+    text-align: start;
+  }
+  .list td:empty {
+    display: none;
+  }
+  .list td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-family: var(--mantine-font-family);
+    font-size: 14px;
+    color: var(--mantine-color-dimmed);
+  }
+  .list td.list-select {
+    position: absolute;
+    inset: 12px auto auto 0;
+  }
+  .list td.list-actions {
+    margin: 8px 0 0 -8px;
+  }
+  .list td.list-actions .mantine-Group-root {
+    justify-content: flex-start;
+  }
+}
+
+/* Files of a release. In a patch chain a line joins the steps, broken where one is missing. */
+.files-scroll {
+  overflow-x: auto;
+}
+.files {
+  min-width: 680px;
+}
+.files td {
+  vertical-align: top;
+  padding-block: 12px;
+  line-height: 20px;
+}
+.files .file-actions {
+  padding-block: 8px;
+}
+.files .chain-cell {
+  position: relative;
+  padding-inline-start: 32px;
+}
+.chain-cell::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 14px;
+  border-inline-start: 2px solid var(--ga-have);
+}
+.chain-cell[data-first]::before {
+  top: 22px;
+}
+.chain-cell[data-last]::before {
+  bottom: calc(100% - 22px);
+}
+.chain-cell[data-gap]::before {
+  border-inline-start: 2px dashed var(--ga-partial);
+}
+.chain-cell::after {
+  content: "";
+  position: absolute;
+  top: 17px;
+  inset-inline-start: 10px;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--ga-have);
+}
+.chain-cell[data-gap]::after {
+  background: var(--mantine-color-body);
+  border: 1.5px solid var(--ga-partial);
+}
+.chain-cell[data-gap] {
+  color: var(--ga-partial);
+}
+
+/* On a phone each file is a block: type, version and actions, then the path, then the size. */
+@media (max-width: 48em) {
+  .files {
+    min-width: 0;
+  }
+  .files thead {
+    display: none;
+  }
+  .files,
+  .files tbody {
+    display: block;
+  }
+  .files tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    column-gap: 16px;
+    padding-block: 12px;
+  }
+  .files td,
+  .files .file-actions {
+    padding: 0;
+  }
+  .files td:nth-child(n + 3):nth-child(-n + 4) {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .files td:nth-child(3) {
+    margin-top: 4px;
+  }
+  .files td:nth-child(4) {
+    color: var(--mantine-color-dimmed);
+  }
+  .files .file-actions {
+    grid-area: 1 / 3;
+  }
+  .files .chain-cell {
+    position: static;
+    padding: 0;
+  }
+  .files tr:has(.chain-cell) {
+    padding-inline-start: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-link {
+    transition: none;
+  }
+}
+
+/* Entries of IGDB to choose from */
+.candidates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 4px;
+  margin-inline: -8px;
+}
+.candidate {
+  display: flex;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 6px;
+}
+.candidate:hover:not(:disabled) {
+  background: var(--ga-selected);
+}
+.candidate:disabled {
+  cursor: default;
+}
+.candidate-cover {
+  position: relative;
+  flex: none;
+  width: 60px;
+  height: 80px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--ga-case);
+}
+.candidate-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.candidate-busy {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  padding: 2px;
+  border-radius: 4px;
+  background: var(--mantine-color-body);
+}
+.candidate-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.open-match {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 16px;
+  border-top: 1px solid var(--ga-line);
+}
+
+/* Where a file comes from and where it goes, one above the other so the paths line up. */
+.move {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 12px;
+  margin-top: 4px;
+}
+.move > span:not(.path) {
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--mantine-color-dimmed);
+}
+.move .path {
+  font-size: 12px;
+  color: var(--mantine-color-dimmed);
+}
+.move-new {
+  font-weight: 500;
+  color: var(--mantine-color-text);
+}
+.move-old {
+  text-decoration: line-through;
+}
+.fields {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+.fields > div {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 8px;
+}
+.fields dd {
+  margin: 0;
+}
+
+/* One group of duplicates: whether to clean it up, and which copy stays. */
+.duplicate {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 16px;
+  padding-block: 12px;
+  border-top: 1px solid var(--ga-line);
+}
+
+/* Selecting games in the cover view */
+.game-tile[data-picking] {
+  position: relative;
+  align-self: start; /* a stretched button would center its content */
+}
+.game-tile-check {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  left: 8px;
+}
+.game-tile[aria-checked="true"] .cover {
+  outline: 2px solid var(--ga-focus);
+  outline-offset: 2px;
+}
+
+.cover-strip {
+  display: flex;
+  gap: 4px;
+}
+.cover-strip img {
+  width: 24px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 2px;
+}
+
+/* Statistics */
+.plain-link,
+.figures a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.plain-link:not(:hover) {
+  text-decoration: none;
+}
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 64px;
+}
+.figures dl {
+  flex: 0 1 320px;
+  margin: 0;
+}
+.figures dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--ga-line);
+  font-size: 14px;
+  line-height: 20px;
+}
+.figures dd {
+  margin: 0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.figures .status {
+  font-size: 14px;
+  line-height: 20px;
+}
+.figures .status-mark {
+  margin-top: 6px;
+}
+.size-bar {
+  display: grid;
+  grid-template-columns: minmax(64px, 1fr) 80px;
+  align-items: center;
+  gap: 12px;
+}
+.size-bar > span:first-child > span {
+  display: block;
+  min-width: 2px;
+  height: 8px;
+  border-radius: 0 2px 2px 0;
+  background: var(--mantine-color-dimmed);
+}
+.size-bar > .tabular {
+  text-align: right;
+}
+.size-bar[data-wide] {
+  grid-template-columns: minmax(64px, 1fr) 120px;
+}
+@media (min-width: 48.0625em) {
+  .number {
+    text-align: right;
+  }
+}
+/* Room for the checkbox above the title of a plain case. */
+.game-tile[data-picking] .case-title {
+  margin-top: 24px;
+}
+
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}

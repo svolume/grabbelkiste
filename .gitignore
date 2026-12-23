@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Frontend
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Your data and settings
+/config/
+/backend/config/
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+
+# Local only
+/demo/
+/CLAUDE.md
+.claude/
+.vscode/
+.idea/
