@@ -73,6 +73,7 @@ class MoveOut(BaseModel):
     root_folder_id: int
     files: list[list[str]]
     companions: list[list[str]]
+    mode: str  # move, link or copy
     state: str
     problem: str | None
 

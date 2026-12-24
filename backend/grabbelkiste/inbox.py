@@ -1,7 +1,8 @@
 """Watch the inboxes: folders inside a root folder where new files arrive.
 
 An inbox is part of its root folder, so sorting a game in is a rename like any other. It
-costs no time or space, and can be undone.
+costs no time or space, and can be undone. If the files are to stay in the inbox as well,
+they are linked or copied instead (see transfer.py).
 
 Looking happens by listing the folder once a minute. Being told by the system instead
 (inotify) does not work for changes that other machines make on a network share.
@@ -16,7 +17,7 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from grabbelkiste.models import RootFolder
-from grabbelkiste.scanner.scan import hold_back, list_files
+from grabbelkiste.scanner.scan import hold_back, list_files, set_aside
 from grabbelkiste.tasks import TaskFailed, TaskRunner
 
 log = logging.getLogger(__name__)
@@ -55,9 +56,12 @@ class InboxWatch:
                 except TaskFailed:
                     self.states[folder_id] = InboxState(accessible=False)
                     continue
+                with Session(self.engine) as db:
+                    set_aside(db, folder_id, listing)
                 hold_back(listing, inbox)
                 self.states[folder_id] = InboxState(waiting=_names(listing.held, inbox))
-                found = (inbox, frozenset((f.path, f.size, f.mtime_ns) for f in listing.files))
+                files = frozenset((f.path, f.size, f.mtime_ns) for f in listing.files)
+                found = (inbox, files, frozenset(listing.kept))
                 if self._seen.get(folder_id) != found:
                     self._seen[folder_id] = found
                     params = {"root_folder_id": folder_id, "inbox": True}

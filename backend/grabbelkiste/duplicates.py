@@ -20,7 +20,9 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from grabbelkiste.models import RootFolder, Unit, UnitFile
+from grabbelkiste.models import Release, RootFolder, Unit, UnitFile
+from grabbelkiste.organize import misplacement
+from grabbelkiste.scanner.scan import make_resolver
 from grabbelkiste.tasks import TaskContext
 
 log = logging.getLogger(__name__)
@@ -106,7 +108,11 @@ def count_open(db: Session) -> int:
 
 
 def find(db: Session, prefer: tuple[int, str] | None = None) -> list[Group]:
-    """Units with proven same content, the largest first."""
+    """Units with proven same content, the largest first.
+
+    The copy to keep is one in the folder `prefer`, else one that lies where the naming
+    templates want it, else one in the library with a short path.
+    """
     by_content = defaultdict(list)
     for unit_id, files in _load(db).items():
         if all(f.sha1 for f in files) and sum(f.size for f in files):
@@ -116,11 +122,13 @@ def find(db: Session, prefer: tuple[int, str] | None = None) -> list[Group]:
     wanted = {i for ids in same.values() for i in ids}
     units = {u.id: u for u in db.scalars(select(Unit)) if u.id in wanted} if wanted else {}
 
+    away = _misplaced(db, [[units[i] for i in ids if i in units] for ids in same.values()])
+
     def rank(unit: Unit) -> tuple:
         preferred = prefer is not None and is_below(unit, prefer)
         return (
-            not preferred, unit.release_id is None, unit.path.count("/"), len(unit.path),
-            unit.path, unit.id,
+            not preferred, away.get(unit.id, 2), unit.release_id is None, unit.path.count("/"),
+            len(unit.path), unit.path, unit.id,
         )  # fmt: skip
 
     groups = []
@@ -134,6 +142,21 @@ def find(db: Session, prefer: tuple[int, str] | None = None) -> list[Group]:
             Group(key, [Copy(u, roots[u.root_folder_id]) for u in copies], copies[0].size)
         )
     return sorted(groups, key=lambda g: (-g.size * (len(g.copies) - 1), g.copies[0].unit.path))
+
+
+def _misplaced(db: Session, groups: list[list[Unit]]) -> dict[int, int]:
+    """How far each copy is from its place. What is not imported counts as what its twin is."""
+    wanted: dict[int, dict[int, Release]] = defaultdict(dict)
+    for copies in groups:
+        known = min((u for u in copies if u.release), key=lambda u: (u.path, u.id), default=None)
+        if known:
+            for unit in copies:
+                wanted[unit.root_folder_id][unit.id] = unit.release or known.release
+    result = {}
+    for folder_id, releases in wanted.items():
+        resolver = make_resolver(db, db.get(RootFolder, folder_id))
+        result |= misplacement(db, folder_id, resolver, releases)
+    return result
 
 
 def is_below(unit: Unit, folder: tuple[int, str]) -> bool:

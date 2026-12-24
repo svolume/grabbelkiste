@@ -21,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from grabbelkiste.library import title_key
-from grabbelkiste.models import Game, Option, Platform, Release, Unit
+from grabbelkiste.models import Game, Option, Platform, Release, RootFolder, Unit
 from grabbelkiste.scanner import extras
 from grabbelkiste.scanner.platforms import PlatformResolver
 from grabbelkiste.scanner.units import FileEntry, crack_folder, detect_units
@@ -196,6 +196,7 @@ class PlannedMove:
     folder: bool = False  # the unit is a folder, `files` holds just that
     companions: list[list[str]] = field(default_factory=list)
     problem: str | None = None
+    mode: str = "move"
 
 
 @dataclass
@@ -214,8 +215,12 @@ def plan_folder(
     read_text: Callable[[str], str | None],
     inbox: str | None = None,
     only_inbox: bool = False,
+    inbox_mode: str = "move",
 ) -> list[PlannedMove]:
-    """Plan the moves for all imported units of one root folder, or just those in its inbox."""
+    """Plan the moves for all imported units of one root folder, or just those in its inbox.
+
+    `inbox_mode` says how files leave the inbox. Everywhere else they are moved.
+    """
     paths = [f.path for f in listing]
     present = set(paths)
     rows = db.scalars(
@@ -236,12 +241,32 @@ def plan_folder(
     moves = planner.plan(sources)
     for move in moves:
         unit = planner.units[move.unit_id]
+        # What lies in a folder that is linked or copied goes on from its new place.
+        if inbox and _under(move.files[0][0], inbox):
+            move.mode = inbox_mode
         if not move.problem and any(f.path not in present for f in unit.files):
             move.problem = "changed_on_disk"
     _name_duplicates(moves, listing)
     drop_regrouped(moves, {u.id: [f.path for f in u.files] for u in rows}, listing, resolver,
                    read_text, inbox)  # fmt: skip
     return moves
+
+
+def misplacement(
+    db: Session, folder_id: int, resolver: PlatformResolver, wanted: dict[int, Release]
+) -> dict[int, int]:
+    """How far units are from where the templates want them (see _Planner.misplaced)."""
+    rows = db.scalars(
+        select(Unit)
+        .where(Unit.root_folder_id == folder_id)
+        .options(selectinload(Unit.files), selectinload(Unit.release).selectinload(Release.game))
+    ).all()
+    planner = _Planner(db, [], rows, resolver, db.get(RootFolder, folder_id).inbox)
+    return {
+        unit.id: planner.misplaced(unit, wanted[unit.id])
+        for unit in rows
+        if unit.id in wanted and unit.files
+    }
 
 
 def _name_duplicates(moves: list[PlannedMove], listing: list[FileEntry]) -> None:
@@ -358,8 +383,8 @@ class _Planner:
                 names[game_id] += f" ({year})"
         return names
 
-    def _group(self, unit: Unit) -> str:
-        category = self.platforms[unit.release.platform_id].category
+    def _group(self, unit: Unit, release: Release) -> str:
+        category = self.platforms[release.platform_id].category
         if category != "retro":
             return category
         extensions = {posixpath.splitext(f.path)[1].lower() for f in unit.files}
@@ -386,33 +411,44 @@ class _Planner:
             move for move in moves.values() if move.problem or any(a != b for a, b in move.files)
         ]
 
-    def _values(self, unit: Unit) -> dict[str, str]:
-        game = unit.release.game
-        platform = self.platforms[unit.release.platform_id]
+    def misplaced(self, unit: Unit, release: Release) -> int:
+        """0: where the templates want it, 1: the right folder but another name, 2: elsewhere.
+
+        `release` says what it is, which the unit itself does not know if it is not imported.
+        """
+        move = self._plan_unit(_Source(unit, release, _common_folder(unit)), [], set())
+        if all(old == new for old, new in move.files):
+            return 0
+        folders = {(posixpath.dirname(old), posixpath.dirname(new)) for old, new in move.files}
+        return 1 if not move.folder and all(old == new for old, new in folders) else 2
+
+    def _values(self, unit: Unit, release: Release) -> dict[str, str]:
+        game = release.game
+        platform = self.platforms[release.platform_id]
         version = unit.version or ""
         if unit.from_version:
             version = f"{unit.from_version} - {version}"
         title = self.titles[game.id]
-        year = str(unit.release.game.year or "")
+        year = str(game.year or "")
         return {
             "platform": self.labels[platform.id],
             "title": title,
             "year": "" if year and title.endswith(f"({year})") else year,
-            "region": clean(", ".join(unit.regions or unit.release.regions)),
+            "region": clean(", ".join(unit.regions or release.regions)),
             "version": clean(version),
-            "edition": clean(unit.edition or unit.release.edition or ""),
+            "edition": clean(unit.edition or release.edition or ""),
             "role": role_folder(unit.role, unit.extra_kind),
         }
 
     def _plan_unit(
         self, source: _Source, carried: list[tuple[str, str]], taken: set[str]
     ) -> PlannedMove:
-        unit = source.unit
-        template = self.templates[self._group(unit)]
-        values = self._values(unit)
-        home = self.homes[unit.release.platform_id]
+        unit, release = source.unit, source.release
+        template = self.templates[self._group(unit, release)]
+        values = self._values(unit, release)
+        home = self.homes[release.platform_id]
         source.target = render_folder(template["folder"], values, home)
-        move = PlannedMove(unit.id, unit.release.game.title, unit.size, [], unit.kind == "folder")
+        move = PlannedMove(unit.id, release.game.title, unit.size, [], unit.kind == "folder")
 
         def current(path: str) -> str:
             for old, new in carried:
@@ -451,7 +487,7 @@ class _Planner:
             own = current(path)
             rest = path[len(source.home) :].lstrip("/")
             if len(main_first) == 1:
-                rest = self._file_name(rest, unit, template["file"], values)
+                rest = self._file_name(rest, source, template["file"], values)
             move.files.append([own, posixpath.join(source.target, rest)])
         if any(a != b and self._is_taken(b, a, taken) for a, b in move.files):
             move.problem = "target_taken"
@@ -472,8 +508,9 @@ class _Planner:
                 return True
         return False
 
-    def _file_name(self, name: str, unit: Unit, template: str, values: dict[str, str]) -> str:
-        if self.platforms[unit.release.platform_id].slug in FIXED_NAMES:
+    def _file_name(self, name: str, source: _Source, template: str, values: dict[str, str]) -> str:
+        unit = source.unit
+        if self.platforms[source.release.platform_id].slug in FIXED_NAMES:
             return name
         extension = self.resolver.extension(name) or posixpath.splitext(name)[1]
         extension = name[len(name) - len(extension) :]
@@ -721,6 +758,7 @@ def as_columns(move: PlannedMove) -> dict[str, Any]:
         "size": move.size,
         "files": move.files,
         "companions": move.companions,
+        "mode": move.mode,
         "state": "blocked" if move.problem else "planned",
         "problem": move.problem,
     }

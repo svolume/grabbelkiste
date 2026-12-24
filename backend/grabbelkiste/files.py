@@ -1,6 +1,7 @@
 """The only place that changes files: move, put into the trash, take back, delete for good.
 
-Everything is a rename within one root folder. Nothing is copied and nothing overwritten.
+Everything is a rename within one root folder, except for what is to stay in the inbox: that
+is linked or copied (see transfer.py). Nothing is overwritten.
 Each step is written to the database before and after it happens, so an interrupted
 operation goes on where it stopped, and a finished one can be undone.
 """
@@ -14,15 +15,26 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.orm import Session
 
+from grabbelkiste import transfer
 from grabbelkiste.duplicates import take_place, twin_is_there
 from grabbelkiste.library import library_lock, refresh, remove_empty, title_key
-from grabbelkiste.models import Move, Operation, Release, RootFolder, Unit, UnitFile, utcnow
+from grabbelkiste.models import (
+    KeptFile,
+    Move,
+    Operation,
+    Release,
+    RootFolder,
+    Unit,
+    UnitFile,
+    utcnow,
+)
 from grabbelkiste.organize import PlannedMove, as_columns, drop_regrouped, plan_folder
-from grabbelkiste.scanner.scan import TRASH, list_files, make_resolver, text_reader
-from grabbelkiste.tasks import TaskContext, TaskFailed, TaskInterrupted, TaskRunner
+from grabbelkiste.scanner.scan import TRASH, list_files, make_resolver, set_aside, text_reader
+from grabbelkiste.tasks import TaskCancelled, TaskContext, TaskFailed, TaskInterrupted, TaskRunner
+from grabbelkiste.transfer import MoveFailed
 
 log = logging.getLogger(__name__)
 
@@ -36,15 +48,12 @@ _ERRORS = {
     errno.ENAMETOOLONG: "name_too_long",
     errno.ENOSPC: "disk_full",
 }
+_DONE = {"move": "Moved", "link": "Linked", "copy": "Copied"}
 _SNAPSHOT = (
     "path", "kind", "platform_id", "title", "role", "version", "from_version", "year", "regions",
     "languages", "external_id", "tags", "issues", "file_count", "size", "game_title", "edition",
     "overrides", "ignored", "release_id", "keep", "cover_path",
 )  # fmt: skip
-
-
-class MoveFailed(Exception):
-    """The argument says why, as a code the frontend translates."""
 
 
 def is_writable(root: Path) -> bool:
@@ -119,14 +128,45 @@ def _move_all(
     return done
 
 
+def _carry(
+    root: Path, pairs: list[list[str]], resumed: bool, inbox: str | None, mode: str, back: bool
+) -> list[list[str]]:
+    """Bring the files of a unit to their new place, all or none. Return the pairs.
+
+    With `mode` link or copy the originals stay, and `back` removes the second file again.
+    """
+    if mode == "move":
+        return _move_all(root, pairs, resumed, inbox)
+    done: list[list[str]] = []
+    try:
+        for old, new in pairs:
+            if back:
+                transfer.take_back(root, old, new, resumed)
+            else:
+                transfer.place(root, old, new, mode, resumed)
+            done.append([old, new])
+    except (OSError, MoveFailed) as error:
+        for old, new in reversed(done):
+            try:
+                if back:
+                    transfer.place(root, new, old, mode)
+                else:
+                    transfer.take_back(root, new, old)
+            except (OSError, MoveFailed):
+                log.exception("Cannot restore %s", root / old)
+        _remove_empty_folders(root, [new for _, new in pairs], inbox)
+        raise MoveFailed(_error_code(error)) from error
+    return done
+
+
 # --- in the database ---
 
 
 def in_inbox(inbox: str) -> ColumnElement[bool]:
-    return _below(Unit.path, inbox)
+    return below(Unit.path, inbox)
 
 
-def _below(column, folder: str):
+def below(column, folder: str):
     prefix = folder + "/"
     return func.substr(column, 1, len(prefix)) == prefix
 
@@ -140,8 +180,27 @@ def _relocate(db: Session, root_id: int, pairs: list[list[str]], folder: bool) -
             db.execute(here.where(column == old).values({column: new}))
             if folder:
                 moved = new + func.substr(column, len(old) + 1)
-                db.execute(here.where(_below(column, old)).values({column: moved}))
+                db.execute(here.where(below(column, old)).values({column: moved}))
     db.expire_all()
+
+
+def _remember_kept(db: Session, root: Path, root_id: int, originals: list[str]) -> None:
+    """Note what stays in the inbox although it is sorted in."""
+    for original in originals:
+        _forget_kept(db, root_id, [original])
+        for path in transfer.files_below(root, original):
+            stat = (root / path).stat()
+            db.add(
+                KeptFile(
+                    root_folder_id=root_id, path=path, size=stat.st_size, mtime_ns=stat.st_mtime_ns
+                )
+            )
+
+
+def _forget_kept(db: Session, root_id: int, originals: list[str]) -> None:
+    for original in originals:
+        mine = (KeptFile.path == original) | below(KeptFile.path, original)
+        db.execute(delete(KeptFile).where(KeptFile.root_folder_id == root_id, mine))
 
 
 def _known_elsewhere(db: Session, root_id: int, unit_id: int | None, pairs: list) -> bool:
@@ -239,7 +298,7 @@ def trash_operation(
         problem = None
         if unit.kind == "folder":
             inside = select(Unit.id).where(
-                Unit.root_folder_id == unit.root_folder_id, _below(Unit.path, unit.path)
+                Unit.root_folder_id == unit.root_folder_id, below(Unit.path, unit.path)
             )
             problem = "contains_others" if db.scalar(inside.limit(1)) else None
         operation.moves.append(
@@ -272,6 +331,7 @@ def reverse_operation(db: Session, kind: str, moves: list[Move]) -> Operation:
                 files=[[new, old] for old, new in move.files],
                 companions=[[new, old] for old, new in move.companions],
                 snapshot=move.snapshot,
+                mode=move.mode,
             )
         )
     db.add(operation)
@@ -308,10 +368,12 @@ def plan_names(context: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
             folder = db.get(RootFolder, folder_id)
             if folder is None or (only_inbox and folder.inbox is None):
                 continue
+            set_aside(db, folder_id, listing)
             resolver = make_resolver(db, folder)
             moves = plan_folder(
-                db, folder_id, listing.files, resolver, text_reader(root), folder.inbox, only_inbox
-            )
+                db, folder_id, listing.files, resolver, text_reader(root), folder.inbox,
+                only_inbox, folder.inbox_mode,
+            )  # fmt: skip
             planned.append((folder_id, moves))
     context.check()
     counts: Counter[str] = Counter()
@@ -351,8 +413,11 @@ def run_operation(context: TaskContext, params: dict[str, Any]) -> dict[str, Any
         if kind == "organize":
             _check_again(context, operation_id)
         ids = _open_moves(context, operation_id)
+        copying = _copy_progress(context, ids)
         for number, move_id in enumerate(ids):
             context.progress("moving", number)
+            if kind == "organize" and not _prepare_copy(context, move_id, copying):
+                continue
             _run_move(context, kind, move_id)
         context.progress("moving", len(ids), force=True)
     except TaskInterrupted:
@@ -375,6 +440,58 @@ def _open_moves(context: TaskContext, operation_id: int) -> list[int]:
         )
 
 
+def _copy_progress(context: TaskContext, ids: list[int]) -> transfer.Tick:
+    """Report how much of all that is to be copied is done, in percent."""
+    with Session(context.engine) as db:
+        rows = db.execute(select(Move.id, Move.mode, Move.size)).all()
+    wanted = set(ids)
+    total = sum(size for move_id, mode, size in rows if mode == "copy" and move_id in wanted)
+    copied = 0
+
+    def tick(size: int) -> None:
+        nonlocal copied
+        copied += size
+        context.progress("copying", min(99, copied * 100 // max(total, 1)))
+
+    return tick
+
+
+def _prepare_copy(context: TaskContext, move_id: int, tick: transfer.Tick) -> bool:
+    """Copy the files under another name first. That takes long, so nothing is locked meanwhile.
+
+    `_run_move` checks everything again, and gives them their names. False: it is no use.
+    """
+    with library_lock, Session(context.engine) as db:
+        move = db.get(Move, move_id)
+        if move.mode != "copy":
+            return True
+        folder = db.get(RootFolder, move.root_folder_id)
+        root, inbox = Path(folder.path), folder.inbox
+        unit = db.get(Unit, move.unit_id) if move.unit_id else None
+        if move.state == "moving" or not is_writable(root) or not _is_current(unit, move):
+            return True  # it says what is wrong
+        files, companions = move.files, move.companions
+    try:
+        transfer.prepare(root, files, tick)
+        for pair in companions:
+            try:
+                transfer.prepare(root, [pair], tick)
+            except (OSError, MoveFailed):
+                transfer.discard(root, [pair])
+        return True
+    except (TaskCancelled, TaskInterrupted, OSError, MoveFailed) as error:
+        transfer.discard(root, files + companions)
+        _remove_empty_folders(root, [new for _, new in files + companions], inbox)
+        if isinstance(error, TaskCancelled | TaskInterrupted):
+            raise
+        log.warning("Not copied, %s: %s", error, root / files[0][0])
+        with library_lock, Session(context.engine) as db:
+            move = db.get(Move, move_id)
+            move.state, move.problem = "failed", _error_code(error)
+            db.commit()
+        return False
+
+
 def _check_again(context: TaskContext, operation_id: int) -> None:
     """The draft may be old, and some of it was left out: play the rest through once more."""
     with Session(context.engine) as db:
@@ -387,6 +504,7 @@ def _check_again(context: TaskContext, operation_id: int) -> None:
     for root_id, root in roots.items():
         listing = list_files(root, lambda count: context.progress("listing", count))
         with library_lock, Session(context.engine) as db:
+            set_aside(db, root_id, listing)
             rows = db.scalars(
                 select(Move)
                 .where(
@@ -427,7 +545,7 @@ def _run_move(context: TaskContext, kind: str, move_id: int) -> None:
         move = db.get(Move, move_id)
         folder = db.get(RootFolder, move.root_folder_id)
         root, inbox = Path(folder.path), folder.inbox
-        resumed = move.state == "moving"
+        resumed, back = move.state == "moving", kind == "undo"
         unit = db.get(Unit, move.unit_id) if move.unit_id else None
         try:
             if not is_writable(root):
@@ -442,9 +560,13 @@ def _run_move(context: TaskContext, kind: str, move_id: int) -> None:
                 raise MoveFailed("target_taken")
             move.state = "moving"
             db.commit()
-            done = _move_all(root, move.files, resumed, inbox)
+            done = _carry(root, move.files, resumed, inbox, move.mode, back)
         except MoveFailed as error:
             log.warning("Not moved, %s: %s", error, root / move.files[0][0])
+            if move.mode == "copy" and not back:
+                transfer.discard(root, move.files + move.companions)
+                targets = [new for _, new in move.files + move.companions]
+                _remove_empty_folders(root, targets, inbox)
             move.state, move.problem = "failed", str(error)
             db.commit()
             return
@@ -452,12 +574,12 @@ def _run_move(context: TaskContext, kind: str, move_id: int) -> None:
         companions = []
         for pair in move.companions:  # nice to have: one that does not work stays behind
             try:
-                companions += _move_all(root, [pair], resumed, inbox)
+                companions += _carry(root, [pair], resumed, inbox, move.mode, back)
             except MoveFailed as error:
                 log.warning("Left behind, %s: %s", error, root / pair[0])
         move.companions = companions
         for old, new in done + companions:
-            log.info("Moved %s to %s", root / old, root / new)
+            log.info("%s %s to %s", _DONE[move.mode], root / old, root / new)
 
         if kind == "trash":
             move.snapshot = _take_snapshot(unit)
@@ -471,6 +593,11 @@ def _run_move(context: TaskContext, kind: str, move_id: int) -> None:
         else:
             _relocate(db, move.root_folder_id, done, unit.kind == "folder")
             _relocate(db, move.root_folder_id, companions, False)
+            if move.mode != "move" and back:
+                _forget_kept(db, move.root_folder_id, [new for _, new in done + companions])
+            elif move.mode != "move":
+                originals = [old for old, _ in done + companions]
+                _remember_kept(db, root, move.root_folder_id, originals)
         move = db.get(Move, move_id)
         move.state = "done"
         if move.reverses_id and (original := db.get(Move, move.reverses_id)):

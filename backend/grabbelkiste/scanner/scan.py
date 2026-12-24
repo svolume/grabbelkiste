@@ -18,7 +18,16 @@ from sqlalchemy.orm import Session, selectinload
 from grabbelkiste import archives
 from grabbelkiste.covers import covers_waiting, find_covers
 from grabbelkiste.library import edition_from_tags, library_lock, refresh, release_status
-from grabbelkiste.models import Game, Platform, Release, RootFolder, Unit, UnitFile, utcnow
+from grabbelkiste.models import (
+    Game,
+    KeptFile,
+    Platform,
+    Release,
+    RootFolder,
+    Unit,
+    UnitFile,
+    utcnow,
+)
 from grabbelkiste.scanner import units as detection
 from grabbelkiste.scanner.discs import identify_iso
 from grabbelkiste.scanner.platforms import ARCHIVES, PlatformInfo, PlatformResolver
@@ -28,6 +37,7 @@ from grabbelkiste.tasks import TaskCancelled, TaskContext, TaskFailed
 log = logging.getLogger(__name__)
 
 TRASH = ".grabbelkiste-trash"  # our own, see files.py
+PART = ".grabbelkiste-part"  # end of the names of files we are not done with, see transfer.py
 # Trash and index folders of NAS systems and Windows.
 SKIPPED_FOLDERS = {
     "@eadir", "#recycle", "@recycle", "$recycle.bin", "system volume information", "lost+found",
@@ -52,6 +62,7 @@ class Listing:
         self.skipped = 0  # files with names that are not valid text
         self.fresh: set[str] = set()  # written to just now, or marked as unfinished
         self.held: list[str] = []  # left out because of that, see hold_back
+        self.kept: set[str] = set()  # left out, because sorted in already, see set_aside
 
 
 def list_files(root: Path, on_progress: Callable[[int], None], start: str = "") -> Listing:
@@ -75,6 +86,8 @@ def list_files(root: Path, on_progress: Callable[[int], None], start: str = "") 
                         if entry.name.lower() not in SKIPPED_FOLDERS:
                             pending.append(path)
                         continue
+                    if entry.name.endswith(PART):
+                        continue
                     try:
                         if entry.is_file():
                             stat = entry.stat()
@@ -91,6 +104,15 @@ def list_files(root: Path, on_progress: Callable[[int], None], start: str = "") 
             log.warning("Cannot read %s", root / folder)
             listing.unreadable.append(folder)
     return listing
+
+
+def set_aside(db: Session, folder_id: int, listing: Listing) -> None:
+    """Leave out what was sorted in as a link or copy, while the original stays in the inbox."""
+    query = select(KeptFile.path, KeptFile.size, KeptFile.mtime_ns)
+    known = {tuple(row) for row in db.execute(query.where(KeptFile.root_folder_id == folder_id))}
+    if known:
+        listing.kept = {f.path for f in listing.files if (f.path, f.size, f.mtime_ns) in known}
+        listing.files = [f for f in listing.files if f.path not in listing.kept]
 
 
 def hold_back(listing: Listing, inbox: str) -> None:
@@ -205,6 +227,8 @@ def scan_root_folder(
         raise TaskCancelled
 
     listing = list_files(root, lambda count: context.progress("listing", count), only or "")
+    with Session(context.engine) as db:
+        set_aside(db, folder_id, listing)
     if inbox:
         hold_back(listing, inbox)
     context.progress("detecting", len(listing.files), force=True)
@@ -257,7 +281,7 @@ def _save(
     existing = {unit.path: unit for unit in db.scalars(query)}
     # An unmounted disk looks like an empty folder. Do not forget everything because of it.
     # With an inbox there is no doubt: if it were unmounted, it would not be there at all.
-    if existing and not listing.files and not listing.held and not only:
+    if existing and not listing.files and not listing.held and not listing.kept and not only:
         raise TaskFailed("root_folder_empty")
     folder = db.get(RootFolder, folder_id)
     if folder is None:
@@ -268,6 +292,11 @@ def _save(
 
     def hidden(path: str) -> bool:
         return any(path == u or path.startswith(u + "/") for u in unknown)
+
+    for file in db.scalars(select(KeptFile).where(KeptFile.root_folder_id == folder_id)):
+        looked_at = not only or file.path.startswith(only + "/")
+        if looked_at and file.path not in listing.kept and not hidden(file.path):
+            db.delete(file)  # gone, or something new under the same name
 
     kept = {
         path: unit

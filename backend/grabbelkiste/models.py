@@ -85,6 +85,22 @@ class RootFolder(Base):
     # Where new files arrive, relative to `path` (see inbox.py).
     inbox: Mapped[str | None] = mapped_column(String(1024))
     inbox_sort: Mapped[bool] = mapped_column(default=False)  # sort in right after importing
+    # How sorting in works: move, link (hard links) or copy. With the last two the files stay.
+    inbox_mode: Mapped[str] = mapped_column(String(8), default="move")
+
+
+class KeptFile(Base):
+    """A file that stays in the inbox although it is sorted in, so it is not offered again."""
+
+    __tablename__ = "kept_files"
+    __table_args__ = (UniqueConstraint("root_folder_id", "path"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    root_folder_id: Mapped[int] = mapped_column(ForeignKey("root_folders.id", ondelete="CASCADE"))
+    path: Mapped[str] = mapped_column(String(4096))
+    # If these change, it is something new.
+    size: Mapped[int] = mapped_column(BigInteger)
+    mtime_ns: Mapped[int] = mapped_column(BigInteger)
 
 
 class Game(Base):
@@ -311,6 +327,8 @@ class Move(Base):
     reverses_id: Mapped[int | None] = mapped_column(ForeignKey("moves.id", ondelete="SET NULL"))
     title: Mapped[str] = mapped_column(String(512))
     size: Mapped[int] = mapped_column(BigInteger)
+    # move, link or copy (see transfer.py). To undo the last two is to remove the second file.
+    mode: Mapped[str] = mapped_column(String(8), default="move")
     # Pairs of old and new path, the main file first. For a folder just the folder itself.
     files: Mapped[list[list[str]]] = mapped_column(JSON, default=list)
     # Pictures, savegames and the like that lie next to it and belong to no unit.

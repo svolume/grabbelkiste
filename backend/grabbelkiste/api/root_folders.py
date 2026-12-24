@@ -35,6 +35,7 @@ class RootFolderOut(BaseModel):
     unit_count: int
     inbox: str | None
     inbox_sort: bool
+    inbox_mode: str
 
 
 class DirectoryListing(BaseModel):
@@ -69,6 +70,7 @@ def _out(folder: RootFolder, unit_count: int = 0) -> RootFolderOut:
         unit_count=unit_count,
         inbox=folder.inbox,
         inbox_sort=folder.inbox_sort,
+        inbox_mode=folder.inbox_mode,
     )
 
 

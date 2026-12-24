@@ -9,7 +9,7 @@ Grabbelkiste manages your video game installation files: PC installers, console 
 - **Reads the folders you have:** Title, platform, version, region and languages come from file and folder names. It knows the naming schemes of No-Intro, Redump, Switch dumps and GOG, among others.
 - **Keeps together what belongs together:** Several discs, split archives, and installers with their companion files count as one entry.
 - **Asks before it imports:** New files land in an import list, where you correct what was recognized.
-- **Watches an inbox:** Grabbelkiste notices what you put into a folder of your choice and sorts it in once you confirm. If you like, it sends you a message, for example through ntfy or Discord.
+- **Watches an inbox:** Grabbelkiste notices what you put into a folder of your choice and sorts it in once you confirm. It moves the files, or uses hard links or copies so that torrents keep seeding. If you like, it sends you a message, for example through ntfy or Discord.
 - **Keeps track of versions:** Older versions are marked as outdated. For patch chains you see the order and any missing patches.
 - **Wishlist per platform:** When you import matching files later, the wish is fulfilled by itself.
 - **Organizes with a preview:** Files are sorted by game or by platform. Nothing is overwritten, and you can undo it. Outdated files go to a trash folder.
