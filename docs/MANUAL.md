@@ -31,11 +31,15 @@ How the app recognizes files and which rules it applies. For installation and an
 
 The inbox is a folder you put new files into. Grabbelkiste looks into it every minute and offers what is new under "Import". You set it up under "Settings → Root folders", one for each root folder.
 
-- **Location:** The inbox is always inside the root folder. That way, sorting a file in only renames it, which takes less than a second even for large images. If Grabbelkiste is not allowed to write there, create the folder yourself. The app then still notices new files, but it cannot sort them in.
+- **Location:** The inbox is always inside the root folder. That way, moving a file in only renames it, which takes less than a second even for large images. If Grabbelkiste is not allowed to write there, create the folder yourself. The app then still notices new files, but it cannot sort them in.
 - **Copies in progress:** A file only shows up once it has not changed for two minutes. A folder waits until everything in it is complete. This also goes for unfinished downloads, for example those ending in `.part`.
 - **Sorting in with a preview:** After importing, the files are still in the inbox. The preview shows where your templates will put them. It replaces an open preview under "Organize".
 - **Sorting in right away:** If you turn this on, everything goes to its place directly after the import. Nothing is overwritten here either: if the place is taken, the file stays in the inbox. You undo it in the history under "Organize".
-- **Torrents:** Your torrent client will no longer find files that were sorted in. Grabbelkiste makes no copies or hard links. If you want to keep seeding something, put a copy of it into the inbox.
+- **Moving, hard links or copies:** Moving is the default, and the inbox is empty again afterwards. With the other two, the files also stay in the inbox. Grabbelkiste remembers them, so they are not offered again and do not count as duplicates. Files outside the inbox are always moved.
+  - **Hard links** take no extra space. The inbox and the library then show the same file under two names, so a change to one also changes the other. Your disk or share has to support this. Grabbelkiste tries it when you save.
+  - **Copies** take the space twice but work everywhere. Large files take a while, and you can cancel at any time.
+- **Torrents:** To go on seeding, let your torrent client download into the inbox and choose hard links or copies. You can delete the files from the inbox later without losing anything in the library.
+- **Undoing hard links and copies:** Grabbelkiste removes the second file if the original is still in the inbox, unchanged. If the original is gone, the file goes back to the inbox. If something else is there under that name, nothing happens.
 
 ## Library and wishlist
 
@@ -111,7 +115,7 @@ If the platform comes after the game, an unpacked PC game keeps its own folder i
 
 **What Grabbelkiste takes care of:**
 
-- Files are only moved within a root folder. Nothing is copied or overwritten.
+- Files are only moved within a root folder. Copies and hard links are only made from the inbox, and only if you chose that there. Nothing is overwritten.
 - Files that belong together (`.cue` with `.bin`, installers with parts) keep their names, because they find each other by these names. The same goes for arcade games.
 - Saved games and pictures with the same name move along. Other files in the folder of a game move along if the whole game moves.
 - If several games lie in one folder, files with CD keys go to the game whose file name, title or abbreviation fits: `IH2CD_Key.txt` belongs to `IH2_D1.iso`. Other files then stay where they are.
@@ -127,7 +131,7 @@ Grabbelkiste looks for files with the same content, whatever they are called. Th
 
 - **How files are compared:** Only entries of the same size are considered. For large files, samples are compared first, and only what still looks the same is read in full. Only a complete match counts as a duplicate.
 - **Time:** Reading large images can take hours. You can cancel the search under "Tasks". Grabbelkiste remembers the files it has finished reading until they change. While the search runs, other tasks wait.
-- **Which copy stays:** The suggestion is the copy in the library with the shortest path. With "Keep copies in" you set one folder for all of them; single cases can be changed in the list. If only the other copy is in the library, the one that stays takes its place.
+- **Which copy stays:** The suggestion is the copy that lies where your folder order and templates put it ("Settings → Naming"). If none does, a copy in the right folder under another name comes next, then the copy in the library with the shortest path. With "Keep copies in" you set one folder for all of them; single cases can be changed in the list. If only the other copy is in the library, the one that stays takes its place.
 - **Cleaning up:** The other copies go to the trash. Right before that, Grabbelkiste checks that the copy to keep is still there and unchanged. If not, nothing happens.
 - **"Filed differently":** The content is the same, but the copies belong to different games or platforms, for example the same soundtrack for Windows and Linux. Such cases are not preselected.
 - Grabbelkiste does not recognize the same ROM as a duplicate if one copy is packed and the other is not.

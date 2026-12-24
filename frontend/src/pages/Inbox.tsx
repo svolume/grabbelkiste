@@ -1,11 +1,13 @@
-import { Button, Checkbox, Group, Modal, Stack, Text, TextInput } from "@mantine/core";
+import { Button, Checkbox, Group, Modal, Radio, Stack, Text, TextInput } from "@mantine/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { api, type Inbox, type RootFolder } from "../api";
+import { api, type Inbox, type InboxMode, type RootFolder } from "../api";
 import { ErrorAlert, Note } from "../components";
 import { useI18n } from "../i18n";
 import { useFileTask } from "./OrganizePage";
+
+const MODES: InboxMode[] = ["move", "link", "copy"];
 
 export function useInboxes() {
   return useQuery({
@@ -53,6 +55,11 @@ export function InboxStatus() {
                   {t("inboxUnsorted", { count: formatNumber(inbox.unsorted) })}
                 </Note>
               )}
+              {inbox.kept > 0 && (
+                <Note title={t("inboxKeptHint")}>
+                  {t("inboxKept", { count: formatNumber(inbox.kept) })}
+                </Note>
+              )}
             </>
           )}
         </Group>
@@ -84,12 +91,18 @@ export function InboxModal({ folder, onClose }: { folder: RootFolder; onClose: (
   const queryClient = useQueryClient();
   const [path, setPath] = useState(folder.inbox ?? t("inboxDefault"));
   const [sort, setSort] = useState(folder.inbox_sort);
+  const [mode, setMode] = useState(folder.inbox_mode);
   const save = useMutation({
     mutationFn: (value: string | null) =>
-      api.put(`/root-folders/${folder.id}/inbox`, { path: value, sort: value !== null && sort }),
+      api.put(`/root-folders/${folder.id}/inbox`, {
+        path: value,
+        sort: value !== null && sort,
+        mode,
+      }),
     onSuccess: () => {
       onClose();
       queryClient.invalidateQueries({ queryKey: ["inbox"] });
+      queryClient.invalidateQueries({ queryKey: ["files"] }); // the preview may be void now
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
       queryClient.invalidateQueries({ queryKey: ["system"] });
       return queryClient.invalidateQueries({ queryKey: ["root-folders"] });
@@ -121,6 +134,22 @@ export function InboxModal({ folder, onClose }: { folder: RootFolder; onClose: (
             checked={sort}
             onChange={(event) => setSort(event.currentTarget.checked)}
           />
+          <Radio.Group
+            label={t("inboxMode")}
+            value={mode}
+            onChange={(value) => setMode(value as InboxMode)}
+          >
+            <Stack gap={12} mt={8}>
+              {MODES.map((value) => (
+                <Radio
+                  key={value}
+                  value={value}
+                  label={t(`inboxMode_${value}`)}
+                  description={t(`inboxModeHint_${value}`)}
+                />
+              ))}
+            </Stack>
+          </Radio.Group>
           <ErrorAlert error={save.error} />
           <Group justify="space-between">
             {folder.inbox ? (

@@ -25,6 +25,15 @@ export function useFileTask() {
   return tasks.data?.find((task) => kinds.includes(task.kind) && isActive(task));
 }
 
+/** Whether sorted-in files stay in an inbox as well, which confirmations have to say. */
+function useKeepsOriginals() {
+  const folders = useQuery({
+    queryKey: ["root-folders"],
+    queryFn: () => api.get<RootFolder[]>("/root-folders"),
+  });
+  return folders.data?.some((folder) => folder.inbox && folder.inbox_mode !== "move") ?? false;
+}
+
 /** Folders that are mounted read-only, so nothing can be moved in them. */
 export function ReadOnlyNotice() {
   const { t } = useI18n();
@@ -310,6 +319,7 @@ function DraftView() {
   const [page, setPage] = useState(1);
   const [without, setWithout] = useState<Set<number>>(new Set());
   const [confirming, setConfirming] = useState(false);
+  const keepsOriginals = useKeepsOriginals();
   const params = new URLSearchParams({
     state,
     search: debouncedSearch,
@@ -457,7 +467,10 @@ function DraftView() {
       {confirming && (
         <ConfirmModal
           title={t("organize")}
-          text={t("confirmApply", { count: formatNumber(count) })}
+          text={[
+            t("confirmApply", { count: formatNumber(count) }),
+            keepsOriginals && t("confirmApplyKept"),
+          ].filter(Boolean).join(" ")}
           confirm={t("applyPlan", { count: formatNumber(count) })}
           harmless
           error={apply.error}
@@ -484,6 +497,7 @@ function MoveText({ move }: { move: FileMove }) {
         <Text size="sm" lh="20px" fw={500}>
           {move.title}
         </Text>
+        {move.mode !== "move" && <Note>{t(`mode_${move.mode}`)}</Note>}
         {more > 0 && <Note>{t("moreFiles", { count: formatNumber(more) })}</Note>}
         {move.companions.length > 0 && (
           <Note title={move.companions.map(([from]) => from).join("\n")}>
@@ -500,15 +514,15 @@ function MoveText({ move }: { move: FileMove }) {
       </Group>
       <div className="move">
         <span>{t("from")}</span>
-        <Changed text={old} other={next} />
+        <Changed text={old} other={next} mark={move.mode === "move" ? "move-old" : undefined} />
         <span>{t("to")}</span>
-        <Changed text={next} other={old} strong />
+        <Changed text={next} other={old} mark="move-new" />
       </div>
     </>
   );
 }
 
-function Changed({ text, other, strong }: { text: string; other: string; strong?: boolean }) {
+function Changed({ text, other, mark }: { text: string; other: string; mark?: string }) {
   const parts = text.split("/");
   const others = other.split("/");
   let start = 0;
@@ -525,7 +539,7 @@ function Changed({ text, other, strong }: { text: string; other: string; strong?
   return (
     <span className="path">
       {join(0, start)}
-      <span className={strong ? "move-new" : "move-old"}>{join(start, parts.length - end)}</span>
+      <span className={mark}>{join(start, parts.length - end)}</span>
       {join(parts.length - end, parts.length)}
     </span>
   );
@@ -538,6 +552,7 @@ function History({ busy }: { busy: boolean }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState<Operation | null>(null);
   const [undoing, setUndoing] = useState<Operation | null>(null);
+  const keepsOriginals = useKeepsOriginals();
   const operations = useQuery({
     queryKey: ["files", "operations"],
     queryFn: () => api.get<Operation[]>("/operations"),
@@ -621,7 +636,10 @@ function History({ busy }: { busy: boolean }) {
       {undoing && (
         <ConfirmModal
           title={t("undo")}
-          text={t("confirmUndo", { count: formatNumber(undoing.counts.done ?? 0) })}
+          text={[
+            t("confirmUndo", { count: formatNumber(undoing.counts.done ?? 0) }),
+            keepsOriginals && t("confirmUndoKept"),
+          ].filter(Boolean).join(" ")}
           confirm={t("undo")}
           harmless
           error={undo.error}

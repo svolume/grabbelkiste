@@ -33,7 +33,11 @@ export interface RootFolder {
   /** Relative to `path`. */
   inbox: string | null;
   inbox_sort: boolean;
+  inbox_mode: InboxMode;
 }
+
+/** How files leave the inbox. With "link" and "copy" they stay there as well. */
+export type InboxMode = "move" | "link" | "copy";
 
 export interface Task {
   id: number;
@@ -41,7 +45,7 @@ export interface Task {
     | "verify";
   subject: string;
   status: "queued" | "running" | "done" | "failed" | "cancelled";
-  phase: "listing" | "detecting" | "saving" | "covers" | "matching" | "planning" | "moving" | "deleting"
+  phase: "listing" | "detecting" | "saving" | "covers" | "matching" | "planning" | "moving" | "copying" | "deleting"
     | "sampling" | "reading" | "completing" | null;
   progress: number;
   /** Counts; which ones depends on the kind. */
@@ -273,11 +277,12 @@ export interface FileMove {
   /** Pairs of old and new path, the main file first. */
   files: [string, string][];
   companions: [string, string][];
+  mode: InboxMode;
   state: MoveState;
   problem:
     | "target_taken" | "same_there" | "changed_on_disk" | "regrouped" | "contains_others"
     | "no_permission" | "not_writable" | "other_disk" | "file_gone" | "name_too_long"
-    | "disk_full" | "is_link" | "file_failed" | "twin_gone" | null;
+    | "disk_full" | "is_link" | "file_failed" | "twin_gone" | "no_links" | null;
 }
 
 export interface Operation {
@@ -391,6 +396,9 @@ export interface Inbox {
   accessible: boolean;
   writable: boolean;
   sort: boolean;
+  mode: InboxMode;
+  /** Files that stay although they are sorted in. */
+  kept: number;
   /** Still being copied. */
   waiting: string[];
   pending: number;

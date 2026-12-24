@@ -3,13 +3,14 @@
 import os
 
 import pytest
-from conftest import do_import, platform_id, units, wait_for_tasks, write
+from conftest import do_import, platform_id, post, units, wait_for_tasks, write
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from test_files import call, last_operation, tree
 
 from grabbelkiste import duplicates
 from grabbelkiste.models import Unit, UnitFile
+from grabbelkiste.organize import ORDERS
 
 
 def search(client):
@@ -193,3 +194,53 @@ def test_list_while_copies_are_disappearing(client, twice, monkeypatch):
     search(client)
     monkeypatch.setattr(duplicates, "_load", load_and_lose)
     assert client.get("/api/v1/duplicates").status_code == 200
+
+
+# --- which one to keep ---
+
+
+def set_order(client, order):
+    templates = {g: {"folder": f, "file": "{name}"} for g, f in ORDERS[order].items()}
+    assert client.put("/api/v1/settings/naming", json=templates).status_code == 200
+
+
+def first_copies(client):
+    return [g["copies"][0]["path"] for g in groups(client)["items"]]
+
+
+@pytest.mark.parametrize("known", ["both", "short", "long"])
+def test_copy_in_its_place_stays(client, scanned, known):
+    short, long = "snes/Comet Kart.sfc", "Comet Kart/Super Nintendo/Comet Kart.sfc"
+    write(scanned.root, short, long, content="same")
+    scanned("snes/Quest.sfc")
+    if known == "both":
+        do_import(client)
+    else:
+        wanted = short if known == "short" else long
+        ids = [u["id"] for u in units(client)["items"] if u["path"] == wanted]
+        post(client, "import", selection={"ids": ids}, only_ready=False)
+    search(client)
+    set_order(client, "game")
+    assert first_copies(client) == [long]
+    set_order(client, "platform")
+    assert first_copies(client) == [short]
+    # A folder chosen on the page comes before that.
+    root = scanned.folder["id"]
+    chosen = groups(client, prefer_root=root, prefer_path="Comet Kart")
+    assert chosen["items"][0]["copies"][0]["path"] == long
+    # And what goes is what the list says.
+    client.post("/api/v1/duplicates/trash", json={})
+    wait_for_tasks(client)
+    assert (scanned.root / short).exists() and not (scanned.root / long).exists()
+
+
+def test_right_folder_counts_more_than_a_short_path(client, scanned):
+    """Neither has the name the template asks for, but one is in the right folder."""
+    short, long = "snes/Comet Kart.sfc", "Comet Kart/Super Nintendo/Comet Kart (Europe).sfc"
+    write(scanned.root, short, long, content="same")
+    scanned()
+    do_import(client)
+    search(client)
+    templates = {"folder": "{title}/{platform}", "file": "{title} {name}"}
+    assert client.put("/api/v1/settings/naming", json={"retro": templates}).status_code == 200
+    assert first_copies(client) == [long]
